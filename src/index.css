@@ -1,0 +1,103 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
+
+:root {
+  font-family: 'DM Sans', 'Segoe UI', sans-serif;
+  color: #202b28;
+  background: #f4f7f5;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --ink: #202b28;
+  --muted: #78827e;
+  --green: #2e6954;
+  --line: #dce4df;
+  --paper: #fff;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button { font: inherit; }
+.app-shell { min-height: 100vh; display: flex; flex-direction: column; }
+
+.header {
+  height: 68px;
+  padding: 0 max(28px, calc((100% - 1040px) / 2));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  background: rgba(255, 255, 255, .76);
+}
+.brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-size: 17px; font-weight: 700; }
+.brand-mark { width: 30px; height: 30px; display: grid; place-items: center; background: var(--green); color: white; font-family: 'Playfair Display', Georgia, serif; font-size: 20px; }
+.brand-light { color: var(--green); font-weight: 500; }
+.header-label, .eyebrow, .toolbar-caption, .feed-live, .issue-stamp span { font-size: 10px; letter-spacing: 1.1px; font-weight: 700; }
+.header-label { color: var(--muted); display: flex; align-items: center; gap: 9px; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; background: #6da782; }
+
+.page { width: min(100% - 40px, 760px); margin: 0 auto; flex: 1; }
+.intro { min-height: 270px; padding: 48px 0 42px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.eyebrow { color: var(--green); margin: 0 0 13px; }
+h1 { margin: 0; color: var(--ink); font-family: 'Playfair Display', Georgia, serif; font-size: clamp(36px, 6vw, 52px); font-weight: 500; line-height: 1.08; }
+h1 span { color: var(--green); }
+.intro-copy { margin: 15px 0 0; color: var(--muted); font-size: 14px; }
+.issue-stamp { width: 92px; height: 102px; border: 1px solid #afc5b8; color: var(--green); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; transform: rotate(4deg); }
+.issue-stamp strong { font-family: 'Playfair Display', Georgia, serif; font-size: 39px; line-height: 1; font-weight: 500; }
+.issue-stamp span { font-size: 8px; letter-spacing: 1px; }
+
+.feed-toolbar { min-height: 66px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+.toolbar-caption { color: #8a9690; }
+.toggle-feed, .like-button { display: inline-flex; align-items: center; gap: 7px; border: 0; cursor: pointer; }
+.toggle-feed { padding: 8px 0 8px 10px; color: var(--green); background: transparent; font-size: 13px; font-weight: 700; }
+.toggle-feed:hover, .like-button:hover { color: #194833; }
+.toggle-symbol { width: 20px; height: 20px; border: 1px solid #b9cbc0; border-radius: 50%; display: grid; place-items: center; font-size: 15px; line-height: 1; }
+.feed { padding: 27px 0 44px; }
+.feed-heading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 7px; }
+.feed-heading .eyebrow { margin-bottom: 7px; }
+h2 { margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 25px; font-weight: 600; }
+h2 span { color: var(--muted); font-family: 'DM Sans', 'Segoe UI', sans-serif; font-size: 12px; font-weight: 500; }
+.feed-live { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 9px; }
+
+.post-card { padding: 20px 21px 17px; margin: 13px 0; background: var(--paper); border: 1px solid #e6ece8; border-radius: 5px; box-shadow: 0 3px 12px rgba(34, 57, 46, .035); animation: arrive .34s both; }
+.post-card:nth-of-type(2) { animation-delay: 35ms; }
+.post-card:nth-of-type(3) { animation-delay: 70ms; }
+.post-card:nth-of-type(4) { animation-delay: 105ms; }
+.post-card:nth-of-type(5) { animation-delay: 140ms; }
+.post-meta, .author-block, .post-actions { display: flex; align-items: center; }
+.post-meta, .post-actions { justify-content: space-between; }
+.author-block { gap: 11px; }
+.avatar { width: 37px; height: 37px; border-radius: 50%; display: grid; place-items: center; background: #e4eee8; color: var(--green); font-family: 'Playfair Display', Georgia, serif; font-size: 17px; }
+.avatar-2 { background: #e8edef; color: #47656c; }
+.avatar-3 { background: #f1e9df; color: #8b6040; }
+.avatar-4 { background: #f2e7e8; color: #8b5860; }
+.avatar-5 { background: #e9e9dc; color: #6c7040; }
+.author-block strong { display: block; font-size: 13px; font-weight: 700; }
+.post-time { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+.post-number { color: #aab4ae; font-size: 10px; }
+.post-content { margin: 18px 0 17px; font-size: 15px; line-height: 1.55; }
+.post-actions { border-top: 1px solid #edf1ee; padding-top: 12px; }
+.like-count { color: var(--muted); font-size: 11px; }
+.like-count span { color: #b46160; margin-right: 4px; }
+.like-button { padding: 5px 9px; border-radius: 3px; background: #f0f5f1; color: var(--green); font-size: 12px; font-weight: 700; }
+.like-button span { font-size: 17px; line-height: 1; }
+
+.footer { min-height: 58px; padding: 16px max(28px, calc((100% - 1040px) / 2)); display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+@keyframes arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (max-width: 520px) {
+  .header { height: 60px; padding-inline: 18px; }
+  .header-label { font-size: 8px; letter-spacing: .6px; }
+  .page { width: min(100% - 32px, 760px); }
+  .intro { min-height: 238px; padding: 39px 0 32px; }
+  h1 { font-size: 37px; }
+  .intro-copy { max-width: 230px; font-size: 12px; }
+  .issue-stamp { width: 67px; height: 78px; flex: 0 0 auto; margin-left: 8px; }
+  .issue-stamp strong { font-size: 30px; }
+  .issue-stamp span { font-size: 6px; }
+  .post-card { padding: 17px 15px 14px; }
+  .footer { padding-inline: 16px; font-size: 9px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}

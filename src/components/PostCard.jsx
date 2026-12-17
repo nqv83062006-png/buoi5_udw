@@ -1,50 +1,85 @@
 import { useState } from 'react'
 
-function PostCard({ post, onLike, onAddComment }) {
-  console.log('Render PostCard:', post.id)
+function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment, onEditPost, onDeletePost, onSharePost }) {
   const isLiked = Boolean(post.liked)
+  const comments = post.comments || []
   const [commentAuthor, setCommentAuthor] = useState('')
   const [commentText, setCommentText] = useState('')
   const [commentError, setCommentError] = useState('')
-  const comments = post.comments || []
+  const [replyingTo, setReplyingTo] = useState(null)
+  const [replyAuthor, setReplyAuthor] = useState('')
+  const [replyText, setReplyText] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [editContent, setEditContent] = useState(post.content)
+
+  function currentTime() {
+    return new Intl.DateTimeFormat('vi-VN', {
+      hour: '2-digit', minute: '2-digit', hour12: false,
+    }).format(new Date())
+  }
 
   function handleCommentSubmit(event) {
     event.preventDefault()
     const author = commentAuthor.trim()
     const text = commentText.trim()
-
     if (!author || !text) {
       setCommentError('Vui lòng nhập tên và nội dung bình luận.')
       return
     }
-
-    const time = new Intl.DateTimeFormat('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(new Date())
-
-    onAddComment(post.id, { id: Date.now(), author, text, time })
+    onAddComment(post.id, { id: Date.now(), author, text, time: currentTime(), replies: [] })
     setCommentAuthor('')
     setCommentText('')
     setCommentError('')
+  }
+
+  function handleReplySubmit(event, commentId) {
+    event.preventDefault()
+    const author = replyAuthor.trim()
+    const text = replyText.trim()
+    if (!author || !text) return
+    onReplyComment(post.id, commentId, { id: Date.now(), author, text, time: currentTime() })
+    setReplyingTo(null)
+    setReplyAuthor('')
+    setReplyText('')
+  }
+
+  function saveEdit() {
+    const content = editContent.trim()
+    if (!content) return
+    onEditPost(post.id, content)
+    setEditing(false)
   }
 
   return (
     <article className="post-card">
       <div className="post-meta">
         <div className="author-block">
-          <span className={`avatar avatar-${post.id}`} aria-hidden="true">
-            {post.author.charAt(0)}
-          </span>
+          <span className={`avatar avatar-${post.profileColor ?? post.id}`} aria-hidden="true">{post.author.charAt(0)}</span>
           <div>
             <strong>{post.author}</strong>
-            <span className="post-time">Hôm nay lúc {post.time}</span>
+            <span className="post-time">Hôm nay lúc {post.time}{post.edited ? ' · đã chỉnh sửa' : ''}</span>
           </div>
         </div>
-        <span className="post-number">#{String(post.id).padStart(2, '0')}</span>
+        <div className="post-menu">
+          <span className="post-number">#{String(post.id).padStart(2, '0')}</span>
+          <button type="button" className="icon-button" onClick={() => onSharePost(post)} aria-label="Chia sẻ bài viết">↗</button>
+          <button type="button" className="icon-button" onClick={() => { setEditing(true); setEditContent(post.content) }} aria-label="Chỉnh sửa bài viết">✎</button>
+          <button type="button" className="icon-button danger" onClick={() => onDeletePost(post.id)} aria-label="Xóa bài viết">×</button>
+        </div>
       </div>
-      <p className="post-content">{post.content}</p>
+
+      {editing ? (
+        <div className="post-editor">
+          <textarea value={editContent} onChange={event => setEditContent(event.target.value)} rows="3" aria-label="Nội dung bài viết" />
+          <div>
+            <button type="button" className="secondary-button" onClick={() => setEditing(false)}>Hủy</button>
+            <button type="button" className="primary-button" onClick={saveEdit}>Lưu thay đổi</button>
+          </div>
+        </div>
+      ) : (
+        <p className="post-content">{post.content}</p>
+      )}
+
       <div className="post-actions">
         <span className="like-count"><span aria-hidden="true">♥</span> {post.likes} lượt thích</span>
         <button
@@ -65,29 +100,39 @@ function PostCard({ post, onLike, onAddComment }) {
         </div>
 
         {comments.map(comment => (
-          <div className="comment-item" key={comment.id}>
-            <span className="comment-avatar" aria-hidden="true">{comment.author.charAt(0)}</span>
-            <div>
-              <div className="comment-meta"><strong>{comment.author}</strong><span>{comment.time}</span></div>
-              <p>{comment.text}</p>
+          <div className="comment-thread" key={comment.id}>
+            <div className="comment-item">
+              <span className="comment-avatar" aria-hidden="true">{comment.author.charAt(0)}</span>
+              <div className="comment-body">
+                <div className="comment-meta"><strong>{comment.author}</strong><span>{comment.time}</span></div>
+                <p>{comment.text}</p>
+                <div className="comment-actions">
+                  <button type="button" onClick={() => setReplyingTo(replyingTo === comment.id ? null : comment.id)}>Trả lời</button>
+                  <button type="button" className="danger-text" onClick={() => onDeleteComment(post.id, comment.id)}>Xóa</button>
+                </div>
+
+                {(comment.replies || []).map(reply => (
+                  <div className="reply-item" key={reply.id}>
+                    <span className="reply-avatar" aria-hidden="true">{reply.author.charAt(0)}</span>
+                    <div><div className="comment-meta"><strong>{reply.author}</strong><span>{reply.time}</span></div><p>{reply.text}</p></div>
+                  </div>
+                ))}
+
+                {replyingTo === comment.id && (
+                  <form className="reply-form" onSubmit={event => handleReplySubmit(event, comment.id)}>
+                    <input value={replyAuthor} onChange={event => setReplyAuthor(event.target.value)} placeholder="Tên của bạn" aria-label="Tên người trả lời" />
+                    <input value={replyText} onChange={event => setReplyText(event.target.value)} placeholder="Viết phản hồi..." aria-label="Nội dung trả lời" />
+                    <button type="submit">Gửi</button>
+                  </form>
+                )}
+              </div>
             </div>
           </div>
         ))}
 
         <form className="comment-form" onSubmit={handleCommentSubmit}>
-          <input
-            value={commentAuthor}
-            onChange={event => setCommentAuthor(event.target.value)}
-            placeholder="Tên của bạn"
-            aria-label="Tên người bình luận"
-          />
-          <textarea
-            value={commentText}
-            onChange={event => setCommentText(event.target.value)}
-            placeholder="Viết bình luận..."
-            aria-label="Nội dung bình luận"
-            rows="2"
-          />
+          <input value={commentAuthor} onChange={event => setCommentAuthor(event.target.value)} placeholder="Tên của bạn" aria-label="Tên người bình luận" />
+          <textarea value={commentText} onChange={event => setCommentText(event.target.value)} placeholder="Viết bình luận..." aria-label="Nội dung bình luận" rows="2" />
           {commentError && <p className="comment-error" role="alert">{commentError}</p>}
           <button type="submit">Gửi bình luận</button>
         </form>

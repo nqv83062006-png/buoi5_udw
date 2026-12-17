@@ -1,9 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
-function PostComposer({ onCreatePost }) {
-  const [author, setAuthor] = useState('')
+function PostComposer({ onCreatePost, profileName }) {
+  const [author, setAuthor] = useState(profileName || '')
   const [content, setContent] = useState('')
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    setAuthor(profileName || '')
+  }, [profileName])
 
   function handleSubmit(event) {
     event.preventDefault()
@@ -17,7 +21,7 @@ function PostComposer({ onCreatePost }) {
     }
 
     onCreatePost({ author: trimmedAuthor, content: trimmedContent })
-    setAuthor('')
+    setAuthor(profileName || '')
     setContent('')
     setError('')
   }

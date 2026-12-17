@@ -98,6 +98,22 @@ h2 span { color: var(--muted); font-family: 'DM Sans', 'Segoe UI', sans-serif; f
 .footer { min-height: 58px; padding: 16px max(28px, calc((100% - 1040px) / 2)); display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
 @keyframes arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 
+.comments { margin-top: 14px; padding-top: 13px; border-top: 1px solid #edf1ee; }
+.comments-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; font-size: 12px; }
+.comments-heading span { min-width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: #edf3ef; color: var(--green); font-size: 10px; }
+.comment-item { display: grid; grid-template-columns: 30px 1fr; gap: 9px; margin: 8px 0; }
+.comment-avatar { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: #edf3ef; color: var(--green); font-family: 'Playfair Display', Georgia, serif; font-size: 13px; }
+.comment-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; }
+.comment-meta span { color: var(--muted); }
+.comment-item p { margin: 4px 0 0; color: #44514c; font-size: 12px; line-height: 1.45; }
+.comment-form { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; gap: 8px; align-items: start; margin-top: 10px; }
+.comment-form input, .comment-form textarea { width: 100%; border: 1px solid #d6dfda; border-radius: 5px; background: #fafcfb; color: var(--ink); padding: 8px 10px; font: inherit; font-size: 12px; outline: none; }
+.comment-form textarea { resize: vertical; min-height: 52px; }
+.comment-form input:focus, .comment-form textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(46, 105, 84, .09); }
+.comment-form button { border: 0; border-radius: 5px; background: var(--green); color: #fff; padding: 9px 11px; cursor: pointer; font-size: 11px; font-weight: 700; }
+.comment-form button:hover { background: #235542; }
+.comment-error { grid-column: 1 / -1; margin: 0; color: #9a4545; font-size: 11px; }
+
 @media (max-width: 520px) {
   .header { height: 60px; padding-inline: 18px; }
   .header-label { font-size: 8px; letter-spacing: .6px; }

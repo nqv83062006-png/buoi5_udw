@@ -32,8 +32,16 @@ function App() {
 
     setPosts(previousPosts => {
       const nextId = previousPosts.reduce((largest, post) => Math.max(largest, post.id), 0) + 1
-      return [{ id: nextId, author, time, content, likes: 0, liked: false }, ...previousPosts]
+      return [{ id: nextId, author, time, content, likes: 0, liked: false, comments: [] }, ...previousPosts]
     })
+  }
+
+  function handleAddComment(postId, comment) {
+    setPosts(previousPosts => previousPosts.map(post =>
+      post.id === postId
+        ? { ...post, comments: [...(post.comments || []), comment] }
+        : post,
+    ))
   }
 
   useEffect(() => {
@@ -49,11 +57,6 @@ function App() {
             <p className="eyebrow">KHÔNG GIAN CHUNG · 2026</p>
             <h1>Mỗi ngày,<br /><span>một dòng chia sẻ.</span></h1>
             <p className="intro-copy">Góc nhỏ của lớp mình để lưu lại những điều đang học.</p>
-          </div>
-          <div className="issue-stamp" aria-label="Ấn bản số 05">
-            <span>ẤN BẢN</span>
-            <strong>05</strong>
-            <span>THÁNG 12</span>
           </div>
         </section>
 
@@ -72,7 +75,7 @@ function App() {
           </button>
         </div>
 
-        {showFeed && <div id="news-feed"><NewsFeed posts={posts} onLike={handleLike} /></div>}
+        {showFeed && <div id="news-feed"><NewsFeed posts={posts} onLike={handleLike} onAddComment={handleAddComment} /></div>}
       </main>
       <Footer />
     </div>

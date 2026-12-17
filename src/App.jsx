@@ -37,8 +37,8 @@ function App() {
   }
 
   useEffect(() => {
-    document.title = `Letters Social - ${posts.length} bài viết`
-  }, [posts.length])
+    document.title = 'Letters Social Mini'
+  }, [])
 
   return (
     <div id="top" className="app-shell">

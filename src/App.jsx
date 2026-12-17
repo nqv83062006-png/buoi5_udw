@@ -229,9 +229,6 @@ function App() {
           </div>
           <nav className="profile-tabs" aria-label="Tùy chọn trang cá nhân">
             <button className="active" type="button">Bài viết</button>
-            <button type="button">Giới thiệu</button>
-            <button type="button">Bạn bè</button>
-            <button type="button">Ảnh</button>
           </nav>
         </section>
 

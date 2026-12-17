@@ -3,6 +3,7 @@ import { useState } from 'react'
 function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment, onEditPost, onDeletePost, onSharePost }) {
   const isLiked = Boolean(post.liked)
   const comments = post.comments || []
+  const commentCount = comments.reduce((total, comment) => total + 1 + (comment.replies?.length || 0), 0)
   const [commentAuthor, setCommentAuthor] = useState('')
   const [commentText, setCommentText] = useState('')
   const [commentError, setCommentError] = useState('')
@@ -96,7 +97,7 @@ function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment,
       <section className="comments" aria-label={`Bình luận về bài viết của ${post.author}`}>
         <div className="comments-heading">
           <strong>Bình luận</strong>
-          <span>{comments.length}</span>
+          <span>{commentCount}</span>
         </div>
 
         {comments.map(comment => (

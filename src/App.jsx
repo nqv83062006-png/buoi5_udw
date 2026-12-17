@@ -174,12 +174,16 @@ function App() {
   const query = search.trim().toLowerCase()
   let filteredPosts = posts.filter(post => {
     const matchesSearch = !query || post.author.toLowerCase().includes(query) || post.content.toLowerCase().includes(query)
-    const matchesFilter = filterBy === 'all' || (filterBy === 'liked' && post.liked) || (filterBy === 'discussed' && (post.comments || []).length > 0)
+    const commentCount = (post.comments || []).reduce((total, comment) => total + 1 + (comment.replies?.length || 0), 0)
+    const matchesFilter = filterBy === 'all' || (filterBy === 'liked' && post.liked) || (filterBy === 'discussed' && commentCount > 0)
     return matchesSearch && matchesFilter
   })
 
   if (sortBy === 'likes') filteredPosts = [...filteredPosts].sort((a, b) => b.likes - a.likes)
-  if (sortBy === 'comments') filteredPosts = [...filteredPosts].sort((a, b) => (b.comments?.length || 0) - (a.comments?.length || 0))
+  if (sortBy === 'comments') filteredPosts = [...filteredPosts].sort((a, b) => {
+    const countComments = post => (post.comments || []).reduce((total, comment) => total + 1 + (comment.replies?.length || 0), 0)
+    return countComments(b) - countComments(a)
+  })
   if (sortBy === 'oldest') filteredPosts = [...filteredPosts].sort((a, b) => (a.createdAt || a.id) - (b.createdAt || b.id))
 
   const visiblePosts = filteredPosts.slice(0, visibleCount)
@@ -193,6 +197,10 @@ function App() {
     showToast('Đã khôi phục dữ liệu mẫu')
   }
 
+  const totalLikes = posts.reduce((total, post) => total + post.likes, 0)
+  const totalComments = posts.reduce((total, post) =>
+    total + (post.comments || []).reduce((sum, comment) => sum + 1 + (comment.replies?.length || 0), 0), 0)
+
   return (
     <div className="app-shell">
       <Header
@@ -201,53 +209,91 @@ function App() {
         profileName={profileName}
         onProfileNameChange={setProfileName}
       />
-      <main className="page">
-        <section className="intro" aria-label="Giới thiệu bảng tin">
-          <div>
-            <p className="eyebrow">KHÔNG GIAN CHUNG · 2026</p>
-            <h1>Mỗi ngày,<br /><span>một dòng chia sẻ.</span></h1>
-            <p className="intro-copy">Góc nhỏ của lớp mình để lưu lại những điều đang học.</p>
+      <main className="page profile-page">
+        <section className="profile-hero" aria-label="Trang cá nhân">
+          <div className="profile-cover">
+            <div className="cover-orbit cover-orbit-one" />
+            <div className="cover-orbit cover-orbit-two" />
           </div>
+          <div className="profile-overview">
+            <div className="profile-large-avatar" aria-hidden="true">
+              {(profileName.trim().charAt(0) || 'S').toUpperCase()}
+            </div>
+            <div className="profile-heading">
+              <h1>{profileName || 'Sinh viên'}</h1>
+              <p>{posts.length} bài viết · {totalLikes} lượt thích · {totalComments} bình luận</p>
+            </div>
+            <button className="profile-edit-button" type="button" onClick={() => document.querySelector('.profile-button')?.click()}>
+              ✎ Chỉnh sửa trang cá nhân
+            </button>
+          </div>
+          <nav className="profile-tabs" aria-label="Tùy chọn trang cá nhân">
+            <button className="active" type="button">Bài viết</button>
+            <button type="button">Giới thiệu</button>
+            <button type="button">Bạn bè</button>
+            <button type="button">Ảnh</button>
+          </nav>
         </section>
 
-        <PostComposer onCreatePost={handleCreatePost} profileName={profileName} />
+        <div className="profile-layout">
+          <aside className="profile-sidebar">
+            <section className="profile-card">
+              <h2>Giới thiệu</h2>
+              <p>Sinh viên đang học React và xây dựng Letters Social Mini.</p>
+              <div className="profile-info-row"><span>⌂</span><span>Ứng dụng Web</span></div>
+              <div className="profile-info-row"><span>◎</span><span>Học React với Component và State</span></div>
+            </section>
+            <section className="profile-card profile-stats-card">
+              <h2>Hoạt động</h2>
+              <div className="profile-stat-grid">
+                <div><strong>{posts.length}</strong><span>Bài viết</span></div>
+                <div><strong>{totalLikes}</strong><span>Lượt thích</span></div>
+                <div><strong>{totalComments}</strong><span>Bình luận</span></div>
+              </div>
+            </section>
+          </aside>
 
-        <div className="feed-toolbar">
-          <span className="toolbar-caption">BÀI VIẾT CỦA LỚP</span>
-          <button
-            className="toggle-feed"
-            onClick={() => setShowFeed(previous => !previous)}
-            aria-expanded={showFeed}
-            aria-controls="news-feed"
-          >
-            <span className="toggle-symbol" aria-hidden="true">{showFeed ? '−' : '+'}</span>
-            {showFeed ? 'Ẩn bảng tin' : 'Hiện bảng tin'}
-          </button>
+          <div className="profile-main-column">
+            <PostComposer onCreatePost={handleCreatePost} profileName={profileName} />
+
+            <div className="feed-toolbar">
+              <span className="toolbar-caption">Bài viết</span>
+              <button
+                className="toggle-feed"
+                onClick={() => setShowFeed(previous => !previous)}
+                aria-expanded={showFeed}
+                aria-controls="news-feed"
+              >
+                <span className="toggle-symbol" aria-hidden="true">{showFeed ? '−' : '+'}</span>
+                {showFeed ? 'Ẩn bài viết' : 'Hiện bài viết'}
+              </button>
+            </div>
+
+            {showFeed && (
+              <NewsFeed
+                loading={loading}
+                error={error}
+                posts={visiblePosts}
+                totalCount={filteredPosts.length}
+                search={search}
+                sortBy={sortBy}
+                filterBy={filterBy}
+                onSearchChange={setSearch}
+                onSortChange={setSortBy}
+                onFilterChange={setFilterBy}
+                onLike={handleLike}
+                onAddComment={handleAddComment}
+                onReplyComment={handleReplyComment}
+                onDeleteComment={handleDeleteComment}
+                onEditPost={handleEditPost}
+                onDeletePost={handleDeletePost}
+                onSharePost={handleShare}
+                onLoadMore={() => setVisibleCount(previous => previous + 5)}
+                onResetData={resetData}
+              />
+            )}
+          </div>
         </div>
-
-        {showFeed && (
-          <NewsFeed
-            loading={loading}
-            error={error}
-            posts={visiblePosts}
-            totalCount={filteredPosts.length}
-            search={search}
-            sortBy={sortBy}
-            filterBy={filterBy}
-            onSearchChange={setSearch}
-            onSortChange={setSortBy}
-            onFilterChange={setFilterBy}
-            onLike={handleLike}
-            onAddComment={handleAddComment}
-            onReplyComment={handleReplyComment}
-            onDeleteComment={handleDeleteComment}
-            onEditPost={handleEditPost}
-            onDeletePost={handleDeletePost}
-            onSharePost={handleShare}
-            onLoadMore={() => setVisibleCount(previous => previous + 5)}
-            onResetData={resetData}
-          />
-        )}
       </main>
       <Footer />
       {toast && <div className="toast" role="status">{toast}</div>}

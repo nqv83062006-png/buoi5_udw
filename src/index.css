@@ -80,6 +80,8 @@ h2 span { color: var(--muted); font-family: 'DM Sans', 'Segoe UI', sans-serif; f
 .like-count span { color: #b46160; margin-right: 4px; }
 .like-button { padding: 5px 9px; border-radius: 3px; background: #f0f5f1; color: var(--green); font-size: 12px; font-weight: 700; }
 .like-button span { font-size: 17px; line-height: 1; }
+.like-button.is-liked { background: #b46160; color: #fff; }
+.like-button.is-liked:hover { background: #9d5151; color: #fff; }
 
 .composer { margin: 22px 0 0; padding: 20px 21px; background: #fff; border: 1px solid #dde7e1; border-radius: 5px; }
 .composer-heading { margin-bottom: 14px; }

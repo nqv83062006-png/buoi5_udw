@@ -11,9 +11,16 @@ function App() {
   console.log('Render App')
 
   function handleLike(id) {
-    setPosts(previousPosts => previousPosts.map(post =>
-      post.id === id ? { ...post, likes: post.likes + 1 } : post,
-    ))
+    setPosts(previousPosts => previousPosts.map(post => {
+      if (post.id !== id) return post
+
+      const isLiked = Boolean(post.liked)
+      return {
+        ...post,
+        liked: !isLiked,
+        likes: isLiked ? Math.max(0, post.likes - 1) : post.likes + 1,
+      }
+    }))
   }
 
   function handleCreatePost({ author, content }) {
@@ -25,7 +32,7 @@ function App() {
 
     setPosts(previousPosts => {
       const nextId = previousPosts.reduce((largest, post) => Math.max(largest, post.id), 0) + 1
-      return [{ id: nextId, author, time, content, likes: 0 }, ...previousPosts]
+      return [{ id: nextId, author, time, content, likes: 0, liked: false }, ...previousPosts]
     })
   }
 

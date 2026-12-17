@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import Header from './components/Header.jsx'
 import NewsFeed from './components/NewsFeed.jsx'
+import PostComposer from './components/PostComposer.jsx'
 import Footer from './components/Footer.jsx'
 import { initialPosts } from './data/posts.js'
 
@@ -13,6 +14,19 @@ function App() {
     setPosts(previousPosts => previousPosts.map(post =>
       post.id === id ? { ...post, likes: post.likes + 1 } : post,
     ))
+  }
+
+  function handleCreatePost({ author, content }) {
+    const time = new Intl.DateTimeFormat('vi-VN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date())
+
+    setPosts(previousPosts => {
+      const nextId = previousPosts.reduce((largest, post) => Math.max(largest, post.id), 0) + 1
+      return [{ id: nextId, author, time, content, likes: 0 }, ...previousPosts]
+    })
   }
 
   useEffect(() => {
@@ -35,6 +49,8 @@ function App() {
             <span>THÁNG 12</span>
           </div>
         </section>
+
+        <PostComposer onCreatePost={handleCreatePost} />
 
         <div className="feed-toolbar">
           <span className="toolbar-caption">BÀI VIẾT CỦA LỚP</span>

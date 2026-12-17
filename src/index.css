@@ -81,6 +81,18 @@ h2 span { color: var(--muted); font-family: 'DM Sans', 'Segoe UI', sans-serif; f
 .like-button { padding: 5px 9px; border-radius: 3px; background: #f0f5f1; color: var(--green); font-size: 12px; font-weight: 700; }
 .like-button span { font-size: 17px; line-height: 1; }
 
+.composer { margin: 22px 0 0; padding: 20px 21px; background: #fff; border: 1px solid #dde7e1; border-radius: 5px; }
+.composer-heading { margin-bottom: 14px; }
+.composer-heading .eyebrow { margin-bottom: 6px; }
+.post-form { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 9px 12px; align-items: center; }
+.post-form label { color: var(--ink); font-size: 12px; font-weight: 700; }
+.post-form input, .post-form textarea { width: 100%; border: 1px solid #d6dfda; border-radius: 5px; background: #fafcfb; color: var(--ink); padding: 10px 12px; font: inherit; font-size: 13px; outline: none; }
+.post-form input:focus, .post-form textarea:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(46, 105, 84, .09); }
+.post-form textarea { resize: vertical; min-height: 72px; }
+.form-error { grid-column: 2; margin: 0; color: #9a4545; font-size: 12px; }
+.submit-post { grid-column: 2; justify-self: start; padding: 9px 14px; border: 0; border-radius: 5px; background: var(--green); color: #fff; cursor: pointer; font-size: 12px; font-weight: 700; }
+.submit-post:hover { background: #235542; }
+
 .footer { min-height: 58px; padding: 16px max(28px, calc((100% - 1040px) / 2)); display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
 @keyframes arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 
@@ -95,6 +107,9 @@ h2 span { color: var(--muted); font-family: 'DM Sans', 'Segoe UI', sans-serif; f
   .issue-stamp strong { font-size: 30px; }
   .issue-stamp span { font-size: 6px; }
   .post-card { padding: 17px 15px 14px; }
+  .composer { padding: 17px 15px; }
+  .post-form { grid-template-columns: 1fr; }
+  .post-form label, .form-error, .submit-post { grid-column: 1; }
   .footer { padding-inline: 16px; font-size: 9px; }
 }
 

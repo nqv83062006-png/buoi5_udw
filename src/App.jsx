@@ -72,6 +72,41 @@ function App() {
     localStorage.setItem('letters-social-profile', profileName)
   }, [profileName])
 
+  function handleProfileNameChange(nextName) {
+    const normalizedName = nextName.trim()
+    const oldName = profileName.trim()
+
+    setProfileName(normalizedName)
+    if (!normalizedName || normalizedName === oldName) return
+
+    setPosts(previousPosts => previousPosts.map(post => {
+      const postIsOwned = post.profileOwned || post.author === oldName
+      const updatedPost = postIsOwned
+        ? { ...post, author: normalizedName, profileOwned: true }
+        : { ...post }
+
+      return {
+        ...updatedPost,
+        comments: (post.comments || []).map(comment => {
+          const commentIsOwned = comment.profileOwned || comment.author === oldName
+          return {
+            ...comment,
+            profileOwned: commentIsOwned || comment.profileOwned,
+            author: commentIsOwned ? normalizedName : comment.author,
+            replies: (comment.replies || []).map(reply => {
+              const replyIsOwned = reply.profileOwned || reply.author === oldName
+              return {
+                ...reply,
+                profileOwned: replyIsOwned || reply.profileOwned,
+                author: replyIsOwned ? normalizedName : reply.author,
+              }
+            }),
+          }
+        }),
+      }
+    }))
+  }
+
   function handleLike(id) {
     setPosts(previousPosts => previousPosts.map(post => {
       if (post.id !== id) return post
@@ -101,6 +136,7 @@ function App() {
         comments: [],
         createdAt: Date.now(),
         profileColor: nextId % 5,
+        profileOwned: true,
       }, ...previousPosts]
     })
     showToast('Đã đăng bài viết mới')
@@ -121,7 +157,7 @@ function App() {
   function handleAddComment(postId, comment) {
     setPosts(previousPosts => previousPosts.map(post =>
       post.id === postId
-        ? { ...post, comments: [...(post.comments || []), comment] }
+        ? { ...post, comments: [...(post.comments || []), { ...comment, author: profileName, profileOwned: true }] }
         : post,
     ))
     showToast('Đã gửi bình luận')
@@ -134,7 +170,7 @@ function App() {
         ...post,
         comments: (post.comments || []).map(comment =>
           comment.id === commentId
-            ? { ...comment, replies: [...(comment.replies || []), reply] }
+            ? { ...comment, replies: [...(comment.replies || []), { ...reply, author: profileName, profileOwned: true }] }
             : comment,
         ),
       }
@@ -207,7 +243,7 @@ function App() {
         theme={theme}
         onToggleTheme={() => setTheme(previous => previous === 'light' ? 'dark' : 'light')}
         profileName={profileName}
-        onProfileNameChange={setProfileName}
+        onProfileNameChange={handleProfileNameChange}
       />
       <main className="page profile-page">
         <section className="profile-hero" aria-label="Trang cá nhân">
@@ -287,6 +323,7 @@ function App() {
                 onSharePost={handleShare}
                 onLoadMore={() => setVisibleCount(previous => previous + 5)}
                 onResetData={resetData}
+                profileName={profileName}
               />
             )}
           </div>

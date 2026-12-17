@@ -1,17 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
-function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment, onEditPost, onDeletePost, onSharePost }) {
+function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment, onEditPost, onDeletePost, onSharePost, profileName }) {
   const isLiked = Boolean(post.liked)
   const comments = post.comments || []
   const commentCount = comments.reduce((total, comment) => total + 1 + (comment.replies?.length || 0), 0)
-  const [commentAuthor, setCommentAuthor] = useState('')
+  const [commentAuthor, setCommentAuthor] = useState(profileName || '')
   const [commentText, setCommentText] = useState('')
   const [commentError, setCommentError] = useState('')
   const [replyingTo, setReplyingTo] = useState(null)
-  const [replyAuthor, setReplyAuthor] = useState('')
+  const [replyAuthor, setReplyAuthor] = useState(profileName || '')
   const [replyText, setReplyText] = useState('')
   const [editing, setEditing] = useState(false)
   const [editContent, setEditContent] = useState(post.content)
+
+  useEffect(() => {
+    setCommentAuthor(profileName || '')
+    setReplyAuthor(profileName || '')
+  }, [profileName])
 
   function currentTime() {
     return new Intl.DateTimeFormat('vi-VN', {
@@ -121,7 +126,7 @@ function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment,
 
                 {replyingTo === comment.id && (
                   <form className="reply-form" onSubmit={event => handleReplySubmit(event, comment.id)}>
-                    <input value={replyAuthor} onChange={event => setReplyAuthor(event.target.value)} placeholder="Tên của bạn" aria-label="Tên người trả lời" />
+                    <input value={replyAuthor} readOnly placeholder="Tên trang cá nhân" aria-label="Tên người trả lời" />
                     <input value={replyText} onChange={event => setReplyText(event.target.value)} placeholder="Viết phản hồi..." aria-label="Nội dung trả lời" />
                     <button type="submit">Gửi</button>
                   </form>
@@ -132,7 +137,7 @@ function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment,
         ))}
 
         <form className="comment-form" onSubmit={handleCommentSubmit}>
-          <input value={commentAuthor} onChange={event => setCommentAuthor(event.target.value)} placeholder="Tên của bạn" aria-label="Tên người bình luận" />
+          <input value={commentAuthor} readOnly placeholder="Tên trang cá nhân" aria-label="Tên người bình luận" />
           <textarea value={commentText} onChange={event => setCommentText(event.target.value)} placeholder="Viết bình luận..." aria-label="Nội dung bình luận" rows="2" />
           {commentError && <p className="comment-error" role="alert">{commentError}</p>}
           <button type="submit">Gửi bình luận</button>

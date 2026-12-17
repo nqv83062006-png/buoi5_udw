@@ -5,7 +5,7 @@ function NewsFeed({
   loading, error, posts, totalCount, search, sortBy, filterBy,
   onSearchChange, onSortChange, onFilterChange, onLike, onAddComment,
   onReplyComment, onDeleteComment, onEditPost, onDeletePost, onSharePost,
-  onLoadMore, onResetData,
+  onLoadMore, onResetData, profileName,
 }) {
   console.log('Render NewsFeed')
 
@@ -66,6 +66,7 @@ function NewsFeed({
               onEditPost={onEditPost}
               onDeletePost={onDeletePost}
               onSharePost={onSharePost}
+              profileName={profileName}
             />
           ))}
           {posts.length < totalCount && (

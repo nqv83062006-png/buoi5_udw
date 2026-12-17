@@ -39,8 +39,8 @@ function PostComposer({ onCreatePost, profileName }) {
           id="author"
           name="author"
           value={author}
-          onChange={event => setAuthor(event.target.value)}
-          placeholder="Nhập tên của bạn"
+          readOnly
+          placeholder="Tên trang cá nhân"
         />
 
         <label htmlFor="content">Nội dung</label>

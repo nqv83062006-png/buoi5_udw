@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment, onEditPost, onDeletePost, onSharePost, profileName }) {
+function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment, onEditPost, onDeletePost, onToggleSaved, onSharePost, profileName, canManage, isSaved }) {
   const isLiked = Boolean(post.liked)
   const comments = post.comments || []
   const commentCount = comments.reduce((total, comment) => total + 1 + (comment.replies?.length || 0), 0)
@@ -12,6 +12,9 @@ function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment,
   const [replyText, setReplyText] = useState('')
   const [editing, setEditing] = useState(false)
   const [editContent, setEditContent] = useState(post.content)
+  const [editTopic, setEditTopic] = useState(post.topic || 'Chia sẻ')
+  const [expanded, setExpanded] = useState(false)
+  const isLongPost = post.content.length > 120
 
   useEffect(() => {
     setCommentAuthor(profileName || '')
@@ -52,7 +55,7 @@ function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment,
   function saveEdit() {
     const content = editContent.trim()
     if (!content) return
-    onEditPost(post.id, content)
+    onEditPost(post.id, { content, topic: editTopic })
     setEditing(false)
   }
 
@@ -69,22 +72,43 @@ function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment,
         <div className="post-menu">
           <span className="post-number">#{String(post.id).padStart(2, '0')}</span>
           <button type="button" className="icon-button" onClick={() => onSharePost(post)} aria-label="Chia sẻ bài viết">↗</button>
-          <button type="button" className="icon-button" onClick={() => { setEditing(true); setEditContent(post.content) }} aria-label="Chỉnh sửa bài viết">✎</button>
-          <button type="button" className="icon-button danger" onClick={() => onDeletePost(post.id)} aria-label="Xóa bài viết">×</button>
+          <button type="button" className={`icon-button save-button${isSaved ? ' is-saved' : ''}`} onClick={() => onToggleSaved(post.id)} aria-label={isSaved ? 'Bỏ lưu bài viết' : 'Lưu bài viết'} aria-pressed={isSaved}>{isSaved ? '◆' : '◇'}</button>
+          {canManage && <button type="button" className="icon-button" onClick={() => { setEditing(true); setEditContent(post.content); setEditTopic(post.topic || 'Chia sẻ') }} aria-label="Chỉnh sửa bài viết">✎</button>}
+          {canManage && <button type="button" className="icon-button danger" onClick={() => onDeletePost(post.id)} aria-label="Xóa bài viết">×</button>}
         </div>
       </div>
 
       {editing ? (
         <div className="post-editor">
           <textarea value={editContent} onChange={event => setEditContent(event.target.value)} rows="3" aria-label="Nội dung bài viết" />
+          <label className="edit-topic-control">Chủ đề
+            <select value={editTopic} onChange={event => setEditTopic(event.target.value)}>
+              <option value="Học tập">Học tập</option>
+              <option value="Công nghệ">Công nghệ</option>
+              <option value="Chia sẻ">Chia sẻ</option>
+            </select>
+          </label>
           <div>
             <button type="button" className="secondary-button" onClick={() => setEditing(false)}>Hủy</button>
             <button type="button" className="primary-button" onClick={saveEdit}>Lưu thay đổi</button>
           </div>
         </div>
       ) : (
-        <p className="post-content">{post.content}</p>
+        <>
+          <span className="post-topic">{post.topic || 'Chia sẻ'}</span>
+          {post.content && (
+            <p className="post-content">
+              {expanded || !isLongPost ? post.content : `${post.content.slice(0, 120)}...`}
+            </p>
+          )}
+          {isLongPost && (
+            <button className="expand-post" type="button" onClick={() => setExpanded(previous => !previous)}>
+              {expanded ? 'Thu gọn' : 'Xem thêm'}
+            </button>
+          )}
+        </>
       )}
+      {post.image && <img className="post-image" src={post.image} alt={`Ảnh được chia sẻ bởi ${post.author}`} loading="lazy" />}
 
       <div className="post-actions">
         <span className="like-count"><span aria-hidden="true">♥</span> {post.likes} lượt thích</span>
@@ -114,7 +138,9 @@ function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment,
                 <p>{comment.text}</p>
                 <div className="comment-actions">
                   <button type="button" onClick={() => setReplyingTo(replyingTo === comment.id ? null : comment.id)}>Trả lời</button>
-                  <button type="button" className="danger-text" onClick={() => onDeleteComment(post.id, comment.id)}>Xóa</button>
+                  {(comment.profileOwned || comment.author === profileName) && (
+                    <button type="button" className="danger-text" onClick={() => onDeleteComment(post.id, comment.id)}>Xóa</button>
+                  )}
                 </div>
 
                 {(comment.replies || []).map(reply => (

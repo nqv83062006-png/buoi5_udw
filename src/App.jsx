@@ -4,13 +4,17 @@ import NewsFeed from './components/NewsFeed.jsx'
 import PostComposer from './components/PostComposer.jsx'
 import Footer from './components/Footer.jsx'
 import { initialPosts } from './data/posts.js'
+import { filterAndSortPosts, normalizePosts, parseBackupText, stringifyBackup } from './data/postUtils.js'
 
 const STORAGE_KEY = 'letters-social-state-v2'
 
 function getInitialPosts() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved) return JSON.parse(saved).posts || initialPosts
+    if (saved) {
+      const savedPosts = JSON.parse(saved).posts
+      if (Array.isArray(savedPosts)) return normalizePosts(savedPosts)
+    }
   } catch (error) {
     console.error('Không thể đọc dữ liệu đã lưu:', error)
   }
@@ -28,11 +32,17 @@ function getInitialTheme() {
 function App() {
   const [posts, setPosts] = useState(getInitialPosts)
   const [showFeed, setShowFeed] = useState(true)
+  const [showComposer, setShowComposer] = useState(false)
   const [theme, setTheme] = useState(getInitialTheme)
   const [profileName, setProfileName] = useState(() => localStorage.getItem('letters-social-profile') || 'Sinh viên')
   const [search, setSearch] = useState('')
   const [sortBy, setSortBy] = useState('newest')
   const [filterBy, setFilterBy] = useState('all')
+  const [selectedTopic, setSelectedTopic] = useState('Tất cả')
+  const [likedOnly, setLikedOnly] = useState(false)
+  const [savedOnly, setSavedOnly] = useState(false)
+  const [selectedAuthor, setSelectedAuthor] = useState('Tất cả')
+  const [showActivity, setShowActivity] = useState(false)
   const [visibleCount, setVisibleCount] = useState(5)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -119,7 +129,7 @@ function App() {
     }))
   }
 
-  function handleCreatePost({ author, content }) {
+  function handleCreatePost({ author, content, topic, image }) {
     const time = new Intl.DateTimeFormat('vi-VN', {
       hour: '2-digit', minute: '2-digit', hour12: false,
     }).format(new Date())
@@ -131,6 +141,8 @@ function App() {
         author,
         time,
         content,
+        topic,
+        image,
         likes: 0,
         liked: false,
         comments: [],
@@ -142,16 +154,28 @@ function App() {
     showToast('Đã đăng bài viết mới')
   }
 
-  function handleEditPost(postId, content) {
+  function handleEditPost(postId, changes) {
+    if (!posts.some(post => post.id === postId && post.profileOwned && post.author === profileName)) return
+    const content = changes.content.trim()
+    if (!content) return
     setPosts(previousPosts => previousPosts.map(post =>
-      post.id === postId ? { ...post, content: content.trim(), edited: true } : post,
+      post.id === postId ? { ...post, content, topic: changes.topic, edited: true } : post,
     ))
     showToast('Đã lưu thay đổi')
   }
 
   function handleDeletePost(postId) {
+    const targetPost = posts.find(post => post.id === postId)
+    if (!targetPost?.profileOwned || targetPost.author !== profileName) return
+    if (!window.confirm('Bạn có chắc muốn xóa bài viết này?')) return
     setPosts(previousPosts => previousPosts.filter(post => post.id !== postId))
     showToast('Đã xóa bài viết')
+  }
+
+  function handleToggleSaved(postId) {
+    setPosts(previousPosts => previousPosts.map(post =>
+      post.id === postId ? { ...post, saved: !post.saved } : post,
+    ))
   }
 
   function handleAddComment(postId, comment) {
@@ -181,7 +205,12 @@ function App() {
   function handleDeleteComment(postId, commentId) {
     setPosts(previousPosts => previousPosts.map(post =>
       post.id === postId
-        ? { ...post, comments: (post.comments || []).filter(comment => comment.id !== commentId) }
+        ? {
+          ...post,
+          comments: (post.comments || []).filter(comment =>
+            comment.id !== commentId || !(comment.profileOwned || comment.author === profileName),
+          ),
+        }
         : post,
     ))
     showToast('Đã xóa bình luận')
@@ -207,33 +236,81 @@ function App() {
     }
   }
 
-  const query = search.trim().toLowerCase()
-  let filteredPosts = posts.filter(post => {
-    const matchesSearch = !query || post.author.toLowerCase().includes(query) || post.content.toLowerCase().includes(query)
-    const commentCount = (post.comments || []).reduce((total, comment) => total + 1 + (comment.replies?.length || 0), 0)
-    const matchesFilter = filterBy === 'all' || (filterBy === 'liked' && post.liked) || (filterBy === 'discussed' && commentCount > 0)
-    return matchesSearch && matchesFilter
+  const filteredPosts = filterAndSortPosts(posts, {
+    query: search,
+    selectedTopic,
+    selectedAuthor,
+    filterBy,
+    likedOnly,
+    savedOnly,
+    sortBy,
   })
-
-  if (sortBy === 'likes') filteredPosts = [...filteredPosts].sort((a, b) => b.likes - a.likes)
-  if (sortBy === 'comments') filteredPosts = [...filteredPosts].sort((a, b) => {
-    const countComments = post => (post.comments || []).reduce((total, comment) => total + 1 + (comment.replies?.length || 0), 0)
-    return countComments(b) - countComments(a)
-  })
-  if (sortBy === 'oldest') filteredPosts = [...filteredPosts].sort((a, b) => (a.createdAt || a.id) - (b.createdAt || b.id))
 
   const visiblePosts = filteredPosts.slice(0, visibleCount)
 
   useEffect(() => {
     setVisibleCount(5)
-  }, [search, sortBy, filterBy])
+  }, [search, sortBy, filterBy, selectedTopic, selectedAuthor, likedOnly, savedOnly])
+
+  function clearAllFilters() {
+    setSearch('')
+    setSortBy('newest')
+    setFilterBy('all')
+    setSelectedTopic('Tất cả')
+    setSelectedAuthor('Tất cả')
+    setLikedOnly(false)
+    setSavedOnly(false)
+    showToast('Đã xóa tất cả bộ lọc')
+  }
+
+  function exportBackup() {
+    const backup = stringifyBackup(posts, profileName)
+    const url = URL.createObjectURL(new Blob([backup], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `letters-social-backup-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    showToast('Đã xuất bản sao dữ liệu')
+  }
+
+  async function importBackup(file) {
+    try {
+      const backup = parseBackupText(await file.text())
+      if (!window.confirm(`Thay thế bảng tin hiện tại bằng ${backup.posts.length} bài trong tệp sao lưu?`)) return
+      setPosts(backup.posts)
+      if (backup.profileName) handleProfileNameChange(backup.profileName)
+      clearAllFilters()
+      showToast('Đã nhập bản sao dữ liệu')
+    } catch (importError) {
+      showToast(importError instanceof SyntaxError ? 'Tệp JSON không hợp lệ' : importError.message)
+    }
+  }
 
   function resetData() {
+    if (!window.confirm('Khôi phục dữ liệu mẫu sẽ thay thế các bài viết hiện tại. Tiếp tục?')) return
     setPosts(initialPosts)
     showToast('Đã khôi phục dữ liệu mẫu')
   }
 
   const totalLikes = posts.reduce((total, post) => total + post.likes, 0)
+  const authors = [...new Set(posts.map(post => post.author))].sort((first, second) => first.localeCompare(second, 'vi'))
+  const activityItems = posts
+    .filter(post => post.profileOwned)
+    .flatMap(post => (post.comments || []).flatMap(comment => [
+      { id: `${post.id}-${comment.id}`, author: comment.author, text: comment.text, post, time: comment.time, type: 'bình luận' },
+      ...(comment.replies || []).map(reply => ({
+        id: `${post.id}-${comment.id}-${reply.id}`,
+        author: reply.author,
+        text: reply.text,
+        post,
+        time: reply.time,
+        type: 'trả lời',
+      })),
+    ]))
+    .reverse()
   const totalComments = posts.reduce((total, post) =>
     total + (post.comments || []).reduce((sum, comment) => sum + 1 + (comment.replies?.length || 0), 0), 0)
 
@@ -287,20 +364,56 @@ function App() {
           </aside>
 
           <div className="profile-main-column">
-            <PostComposer onCreatePost={handleCreatePost} profileName={profileName} />
+            <div className="composer-toggle-row">
+              <button
+                className="composer-toggle"
+                type="button"
+                onClick={() => setShowComposer(previous => !previous)}
+                aria-expanded={showComposer}
+                aria-controls="post-composer"
+              >
+                {showComposer ? 'Đóng biểu mẫu' : 'Tạo bài viết'}
+              </button>
+            </div>
+            {showComposer && <PostComposer onCreatePost={handleCreatePost} profileName={profileName} />}
 
             <div className="feed-toolbar">
               <span className="toolbar-caption">Bài viết</span>
-              <button
-                className="toggle-feed"
-                onClick={() => setShowFeed(previous => !previous)}
-                aria-expanded={showFeed}
-                aria-controls="news-feed"
-              >
-                <span className="toggle-symbol" aria-hidden="true">{showFeed ? '−' : '+'}</span>
-                {showFeed ? 'Ẩn bài viết' : 'Hiện bài viết'}
-              </button>
+              <div className="feed-toolbar-actions">
+                <button className="toggle-feed activity-toggle" type="button" onClick={() => setShowActivity(previous => !previous)} aria-expanded={showActivity} aria-controls="profile-activity">
+                  Hoạt động <span>{activityItems.length}</span>
+                </button>
+                <button
+                  className="toggle-feed"
+                  type="button"
+                  onClick={() => setShowFeed(previous => !previous)}
+                  aria-expanded={showFeed}
+                  aria-controls="news-feed"
+                >
+                  <span className="toggle-symbol" aria-hidden="true">{showFeed ? '−' : '+'}</span>
+                  {showFeed ? 'Ẩn bài viết' : 'Hiện bài viết'}
+                </button>
+              </div>
             </div>
+
+            {showActivity && (
+              <section className="activity-panel" id="profile-activity" aria-label="Hoạt động trên bài viết của bạn">
+                <h2>Hoạt động trên bài viết của bạn</h2>
+                {activityItems.length === 0 ? (
+                  <p>Chưa có bình luận hoặc trả lời mới.</p>
+                ) : (
+                  <ul>
+                    {activityItems.map(item => (
+                      <li key={item.id}>
+                        <span className="activity-avatar" aria-hidden="true">{item.author.charAt(0)}</span>
+                        <p><strong>{item.author}</strong> đã thêm {item.type} trên bài viết của bạn: “{item.text}”</p>
+                        <small>{item.time}</small>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
 
             {showFeed && (
               <NewsFeed
@@ -308,18 +421,33 @@ function App() {
                 error={error}
                 posts={visiblePosts}
                 totalCount={filteredPosts.length}
+                allPostCount={posts.length}
                 search={search}
                 sortBy={sortBy}
                 filterBy={filterBy}
+                selectedTopic={selectedTopic}
+                selectedAuthor={selectedAuthor}
+                authors={authors}
+                likedOnly={likedOnly}
+                savedOnly={savedOnly}
                 onSearchChange={setSearch}
                 onSortChange={setSortBy}
                 onFilterChange={setFilterBy}
+                onTopicChange={setSelectedTopic}
+                onAuthorChange={setSelectedAuthor}
+                onLikedOnlyChange={setLikedOnly}
+                onSavedOnlyChange={setSavedOnly}
+                onClearFilters={clearAllFilters}
+                showClearFilters={search.trim() !== '' || sortBy !== 'newest' || filterBy !== 'all' || selectedTopic !== 'Tất cả' || selectedAuthor !== 'Tất cả' || likedOnly || savedOnly}
+                onExportBackup={exportBackup}
+                onImportBackup={importBackup}
                 onLike={handleLike}
                 onAddComment={handleAddComment}
                 onReplyComment={handleReplyComment}
                 onDeleteComment={handleDeleteComment}
                 onEditPost={handleEditPost}
                 onDeletePost={handleDeletePost}
+                onToggleSaved={handleToggleSaved}
                 onSharePost={handleShare}
                 onLoadMore={() => setVisibleCount(previous => previous + 5)}
                 onResetData={resetData}

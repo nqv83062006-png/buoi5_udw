@@ -4,21 +4,60 @@ import NewsFeed from './components/NewsFeed.jsx'
 import PostComposer from './components/PostComposer.jsx'
 import Footer from './components/Footer.jsx'
 import { initialPosts } from './data/posts.js'
-import { filterAndSortPosts, normalizePosts, parseBackupText, stringifyBackup } from './data/postUtils.js'
+import CommunityMap from './components/CommunityMap.jsx'
+import { initialProfiles } from './data/profiles.js'
+import { filterAndSortPosts, migratePostsToProfiles, parseBackupText, stringifyBackup, toggleProfileLike } from './data/postUtils.js'
 
 const STORAGE_KEY = 'letters-social-state-v2'
+const PROFILES_KEY = 'letters-social-profiles-v1'
+const ACTIVE_PROFILE_KEY = 'letters-social-active-profile-v1'
 
-function getInitialPosts() {
+function getInitialProfiles() {
+  try {
+    const savedProfiles = JSON.parse(localStorage.getItem(PROFILES_KEY) || 'null')
+    if (Array.isArray(savedProfiles)) {
+      return initialProfiles.map(profile => {
+        const savedProfile = savedProfiles.find(candidate => candidate.id === profile.id)
+        return savedProfile
+          ? { ...profile, name: savedProfile.name || profile.name, bio: savedProfile.bio || profile.bio }
+          : profile
+      })
+    }
+  } catch (error) {
+    console.error('Không thể đọc hồ sơ đã lưu:', error)
+  }
+  return initialProfiles
+}
+
+function getInitialActiveProfileId(profiles) {
+  try {
+    const savedId = localStorage.getItem(ACTIVE_PROFILE_KEY)
+    if (profiles.some(profile => profile.id === savedId)) return savedId
+  } catch (error) {
+    console.error('Không thể đọc hồ sơ đang chọn:', error)
+  }
+  return profiles[0].id
+}
+
+function getLegacyProfileName() {
+  try {
+    return localStorage.getItem('letters-social-profile') || ''
+  } catch {
+    return ''
+  }
+}
+
+function getInitialPosts(profiles, activeProfileId, legacyProfileName) {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
     if (saved) {
       const savedPosts = JSON.parse(saved).posts
-      if (Array.isArray(savedPosts)) return normalizePosts(savedPosts)
+      if (Array.isArray(savedPosts)) return migratePostsToProfiles(savedPosts, profiles, activeProfileId, legacyProfileName)
     }
   } catch (error) {
     console.error('Không thể đọc dữ liệu đã lưu:', error)
   }
-  return initialPosts
+  return migratePostsToProfiles(initialPosts, profiles, activeProfileId, legacyProfileName)
 }
 
 function getInitialTheme() {
@@ -30,11 +69,14 @@ function getInitialTheme() {
 }
 
 function App() {
-  const [posts, setPosts] = useState(getInitialPosts)
+  const [profiles, setProfiles] = useState(getInitialProfiles)
+  const [activeProfileId, setActiveProfileId] = useState(() => getInitialActiveProfileId(getInitialProfiles()))
+  const [posts, setPosts] = useState(() => getInitialPosts(profiles, activeProfileId, getLegacyProfileName()))
   const [showFeed, setShowFeed] = useState(true)
   const [showComposer, setShowComposer] = useState(false)
   const [theme, setTheme] = useState(getInitialTheme)
-  const [profileName, setProfileName] = useState(() => localStorage.getItem('letters-social-profile') || 'Sinh viên')
+  const activeProfile = profiles.find(profile => profile.id === activeProfileId) || profiles[0]
+  const profileName = activeProfile.name
   const [search, setSearch] = useState('')
   const [sortBy, setSortBy] = useState('newest')
   const [filterBy, setFilterBy] = useState('all')
@@ -79,18 +121,24 @@ function App() {
   }, [posts])
 
   useEffect(() => {
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles))
+  }, [profiles])
+
+  useEffect(() => {
+    localStorage.setItem(ACTIVE_PROFILE_KEY, activeProfileId)
     localStorage.setItem('letters-social-profile', profileName)
-  }, [profileName])
+  }, [activeProfileId, profileName])
 
   function handleProfileNameChange(nextName) {
     const normalizedName = nextName.trim()
-    const oldName = profileName.trim()
+    if (!normalizedName || normalizedName === profileName.trim()) return
 
-    setProfileName(normalizedName)
-    if (!normalizedName || normalizedName === oldName) return
+    setProfiles(previousProfiles => previousProfiles.map(profile =>
+      profile.id === activeProfileId ? { ...profile, name: normalizedName } : profile,
+    ))
 
     setPosts(previousPosts => previousPosts.map(post => {
-      const postIsOwned = post.profileOwned || post.author === oldName
+      const postIsOwned = post.profileId === activeProfileId
       const updatedPost = postIsOwned
         ? { ...post, author: normalizedName, profileOwned: true }
         : { ...post }
@@ -98,13 +146,13 @@ function App() {
       return {
         ...updatedPost,
         comments: (post.comments || []).map(comment => {
-          const commentIsOwned = comment.profileOwned || comment.author === oldName
+          const commentIsOwned = comment.profileId === activeProfileId
           return {
             ...comment,
             profileOwned: commentIsOwned || comment.profileOwned,
             author: commentIsOwned ? normalizedName : comment.author,
             replies: (comment.replies || []).map(reply => {
-              const replyIsOwned = reply.profileOwned || reply.author === oldName
+              const replyIsOwned = reply.profileId === activeProfileId
               return {
                 ...reply,
                 profileOwned: replyIsOwned || reply.profileOwned,
@@ -120,16 +168,11 @@ function App() {
   function handleLike(id) {
     setPosts(previousPosts => previousPosts.map(post => {
       if (post.id !== id) return post
-      const isLiked = Boolean(post.liked)
-      return {
-        ...post,
-        liked: !isLiked,
-        likes: isLiked ? Math.max(0, post.likes - 1) : post.likes + 1,
-      }
+      return toggleProfileLike(post, activeProfileId)
     }))
   }
 
-  function handleCreatePost({ author, content, topic, image }) {
+  function handleCreatePost({ author, content, topic, image, location }) {
     const time = new Intl.DateTimeFormat('vi-VN', {
       hour: '2-digit', minute: '2-digit', hour12: false,
     }).format(new Date())
@@ -143,6 +186,8 @@ function App() {
         content,
         topic,
         image,
+        location,
+        profileId: activeProfileId,
         likes: 0,
         liked: false,
         comments: [],
@@ -155,7 +200,7 @@ function App() {
   }
 
   function handleEditPost(postId, changes) {
-    if (!posts.some(post => post.id === postId && post.profileOwned && post.author === profileName)) return
+    if (!posts.some(post => post.id === postId && post.profileId === activeProfileId)) return
     const content = changes.content.trim()
     if (!content) return
     setPosts(previousPosts => previousPosts.map(post =>
@@ -166,7 +211,7 @@ function App() {
 
   function handleDeletePost(postId) {
     const targetPost = posts.find(post => post.id === postId)
-    if (!targetPost?.profileOwned || targetPost.author !== profileName) return
+    if (!targetPost || targetPost.profileId !== activeProfileId) return
     if (!window.confirm('Bạn có chắc muốn xóa bài viết này?')) return
     setPosts(previousPosts => previousPosts.filter(post => post.id !== postId))
     showToast('Đã xóa bài viết')
@@ -181,7 +226,7 @@ function App() {
   function handleAddComment(postId, comment) {
     setPosts(previousPosts => previousPosts.map(post =>
       post.id === postId
-        ? { ...post, comments: [...(post.comments || []), { ...comment, author: profileName, profileOwned: true }] }
+        ? { ...post, comments: [...(post.comments || []), { ...comment, author: profileName, profileId: activeProfileId, profileOwned: true }] }
         : post,
     ))
     showToast('Đã gửi bình luận')
@@ -194,7 +239,7 @@ function App() {
         ...post,
         comments: (post.comments || []).map(comment =>
           comment.id === commentId
-            ? { ...comment, replies: [...(comment.replies || []), { ...reply, author: profileName, profileOwned: true }] }
+            ? { ...comment, replies: [...(comment.replies || []), { ...reply, author: profileName, profileId: activeProfileId, profileOwned: true }] }
             : comment,
         ),
       }
@@ -208,7 +253,7 @@ function App() {
         ? {
           ...post,
           comments: (post.comments || []).filter(comment =>
-            comment.id !== commentId || !(comment.profileOwned || comment.author === profileName),
+            comment.id !== commentId || comment.profileId !== activeProfileId,
           ),
         }
         : post,
@@ -236,7 +281,11 @@ function App() {
     }
   }
 
-  const filteredPosts = filterAndSortPosts(posts, {
+  const postsForActiveProfile = posts.map(post => ({
+    ...post,
+    liked: (post.likedBy || []).includes(activeProfileId),
+  }))
+  const filteredPosts = filterAndSortPosts(postsForActiveProfile, {
     query: search,
     selectedTopic,
     selectedAuthor,
@@ -280,7 +329,7 @@ function App() {
     try {
       const backup = parseBackupText(await file.text())
       if (!window.confirm(`Thay thế bảng tin hiện tại bằng ${backup.posts.length} bài trong tệp sao lưu?`)) return
-      setPosts(backup.posts)
+      setPosts(migratePostsToProfiles(backup.posts, profiles, activeProfileId, profileName))
       if (backup.profileName) handleProfileNameChange(backup.profileName)
       clearAllFilters()
       showToast('Đã nhập bản sao dữ liệu')
@@ -291,14 +340,15 @@ function App() {
 
   function resetData() {
     if (!window.confirm('Khôi phục dữ liệu mẫu sẽ thay thế các bài viết hiện tại. Tiếp tục?')) return
-    setPosts(initialPosts)
+    setPosts(migratePostsToProfiles(initialPosts, profiles, activeProfileId, profileName))
     showToast('Đã khôi phục dữ liệu mẫu')
   }
 
-  const totalLikes = posts.reduce((total, post) => total + post.likes, 0)
+  const profilePosts = posts.filter(post => post.profileId === activeProfileId)
+  const totalLikes = profilePosts.reduce((total, post) => total + post.likes, 0)
   const authors = [...new Set(posts.map(post => post.author))].sort((first, second) => first.localeCompare(second, 'vi'))
   const activityItems = posts
-    .filter(post => post.profileOwned)
+    .filter(post => post.profileId === activeProfileId)
     .flatMap(post => (post.comments || []).flatMap(comment => [
       { id: `${post.id}-${comment.id}`, author: comment.author, text: comment.text, post, time: comment.time, type: 'bình luận' },
       ...(comment.replies || []).map(reply => ({
@@ -311,7 +361,7 @@ function App() {
       })),
     ]))
     .reverse()
-  const totalComments = posts.reduce((total, post) =>
+  const totalComments = profilePosts.reduce((total, post) =>
     total + (post.comments || []).reduce((sum, comment) => sum + 1 + (comment.replies?.length || 0), 0), 0)
 
   return (
@@ -319,6 +369,9 @@ function App() {
       <Header
         theme={theme}
         onToggleTheme={() => setTheme(previous => previous === 'light' ? 'dark' : 'light')}
+        profiles={profiles}
+        activeProfileId={activeProfileId}
+        onSwitchProfile={setActiveProfileId}
         profileName={profileName}
         onProfileNameChange={handleProfileNameChange}
       />
@@ -334,9 +387,9 @@ function App() {
             </div>
             <div className="profile-heading">
               <h1>{profileName || 'Sinh viên'}</h1>
-              <p>{posts.length} bài viết · {totalLikes} lượt thích · {totalComments} bình luận</p>
+              <p>{profilePosts.length} bài viết · {totalLikes} lượt thích · {totalComments} bình luận</p>
             </div>
-            <button className="profile-edit-button" type="button" onClick={() => document.querySelector('.profile-button')?.click()}>
+            <button className="profile-edit-button" type="button" onClick={() => document.querySelector('.profile-name-edit')?.click()}>
               ✎ Chỉnh sửa trang cá nhân
             </button>
           </div>
@@ -349,14 +402,14 @@ function App() {
           <aside className="profile-sidebar">
             <section className="profile-card">
               <h2>Giới thiệu</h2>
-              <p>Sinh viên đang học React và xây dựng Letters Social Mini.</p>
-              <div className="profile-info-row"><span>⌂</span><span>Ứng dụng Web</span></div>
-              <div className="profile-info-row"><span>◎</span><span>Học React với Component và State</span></div>
+              <p>{activeProfile.bio}</p>
+              <div className="profile-info-row"><span>⌂</span><span>Cộng đồng học tập · TP.HCM</span></div>
+              <div className="profile-info-row"><span>◎</span><span>Hồ sơ {profiles.findIndex(profile => profile.id === activeProfileId) + 1}/5</span></div>
             </section>
             <section className="profile-card profile-stats-card">
               <h2>Hoạt động</h2>
               <div className="profile-stat-grid">
-                <div><strong>{posts.length}</strong><span>Bài viết</span></div>
+                <div><strong>{profilePosts.length}</strong><span>Bài viết</span></div>
                 <div><strong>{totalLikes}</strong><span>Lượt thích</span></div>
                 <div><strong>{totalComments}</strong><span>Bình luận</span></div>
               </div>
@@ -452,12 +505,19 @@ function App() {
                 onLoadMore={() => setVisibleCount(previous => previous + 5)}
                 onResetData={resetData}
                 profileName={profileName}
+                activeProfileId={activeProfileId}
               />
             )}
           </div>
         </div>
       </main>
       <Footer />
+      <CommunityMap
+        profiles={profiles}
+        posts={posts}
+        activeProfileId={activeProfileId}
+        onSelectProfile={setActiveProfileId}
+      />
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   )

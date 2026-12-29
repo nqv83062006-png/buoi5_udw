@@ -8,7 +8,7 @@ function NewsFeed({
   onTopicChange, onAuthorChange, onLikedOnlyChange, onSavedOnlyChange, onClearFilters, showClearFilters,
   onExportBackup, onImportBackup, onLike, onAddComment,
   onReplyComment, onDeleteComment, onEditPost, onDeletePost, onToggleSaved, onSharePost,
-  onLoadMore, onResetData, profileName,
+  onLoadMore, onResetData, profileName, activeProfileId,
 }) {
   const importInput = useRef(null)
   console.log('Render NewsFeed')
@@ -122,7 +122,8 @@ function NewsFeed({
               onToggleSaved={onToggleSaved}
               onSharePost={onSharePost}
               profileName={profileName}
-              canManage={Boolean(post.profileOwned)}
+              activeProfileId={activeProfileId}
+              canManage={post.profileId === activeProfileId}
               isSaved={Boolean(post.saved)}
             />
           ))}

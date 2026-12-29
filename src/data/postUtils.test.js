@@ -4,9 +4,11 @@ import {
   createBackupPayload,
   filterAndSortPosts,
   normalizePosts,
+  migratePostsToProfiles,
   parseBackupPayload,
   parseBackupText,
   stringifyBackup,
+  toggleProfileLike,
 } from './postUtils.js'
 
 const samplePosts = normalizePosts([
@@ -68,4 +70,35 @@ test('preserves optimized image data in posts and backups', () => {
   const [post] = normalizePosts([{ id: 8, author: 'An', content: '', image }])
   assert.equal(post.image, image)
   assert.equal(parseBackupPayload(createBackupPayload([post], 'An')).posts[0].image, image)
+})
+
+test('tracks likes independently for each profile', () => {
+  const post = { id: 9, likes: 0, likedBy: [] }
+  const likedByLan = toggleProfileLike(post, 'lan')
+  const likedByMinh = toggleProfileLike(likedByLan, 'minh')
+  const unlikedByLan = toggleProfileLike(likedByMinh, 'lan')
+
+  assert.deepEqual(likedByLan.likedBy, ['lan'])
+  assert.deepEqual(likedByMinh.likedBy, ['lan', 'minh'])
+  assert.deepEqual(unlikedByLan.likedBy, ['minh'])
+  assert.equal(unlikedByLan.likes, 1)
+  assert.deepEqual(post.likedBy, [])
+})
+
+test('migrates legacy authors and owned posts to stable profile IDs', () => {
+  const profiles = [
+    { id: 'minh', name: 'Nguyễn Minh Anh' },
+    { id: 'bao', name: 'Trần Quốc Bảo' },
+  ]
+  const posts = migratePostsToProfiles([
+    { id: 1, author: 'Sinh viên', content: 'Bài cũ', profileOwned: true, liked: true, comments: [{ id: 10, author: 'Sinh viên', text: 'ý kiến', replies: [] }] },
+    { id: 2, author: 'Trần Quốc Bảo', content: 'Bài mẫu' },
+  ], profiles, 'minh', 'Sinh viên')
+
+  assert.equal(posts[0].author, 'Nguyễn Minh Anh')
+  assert.equal(posts[0].profileId, 'minh')
+  assert.equal(posts[0].likedBy[0], 'minh')
+  assert.equal(posts[0].comments[0].profileId, 'minh')
+  assert.equal(posts[1].profileId, 'bao')
+  assert.equal(posts[1].profileOwned, true)
 })

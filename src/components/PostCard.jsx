@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment, onEditPost, onDeletePost, onToggleSaved, onSharePost, profileName, canManage, isSaved }) {
+function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment, onEditPost, onDeletePost, onToggleSaved, onSharePost, profileName, activeProfileId, canManage, isSaved }) {
   const isLiked = Boolean(post.liked)
   const comments = post.comments || []
   const commentCount = comments.reduce((total, comment) => total + 1 + (comment.replies?.length || 0), 0)
@@ -95,7 +95,10 @@ function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment,
         </div>
       ) : (
         <>
-          <span className="post-topic">{post.topic || 'Chia sẻ'}</span>
+          <div className="post-labels">
+            <span className="post-topic">{post.topic || 'Chia sẻ'}</span>
+            {post.location && <span className="post-location"><span aria-hidden="true">⌖</span> {post.location}</span>}
+          </div>
           {post.content && (
             <p className="post-content">
               {expanded || !isLongPost ? post.content : `${post.content.slice(0, 120)}...`}
@@ -138,7 +141,7 @@ function PostCard({ post, onLike, onAddComment, onReplyComment, onDeleteComment,
                 <p>{comment.text}</p>
                 <div className="comment-actions">
                   <button type="button" onClick={() => setReplyingTo(replyingTo === comment.id ? null : comment.id)}>Trả lời</button>
-                  {(comment.profileOwned || comment.author === profileName) && (
+                  {comment.profileId === activeProfileId && (
                     <button type="button" className="danger-text" onClick={() => onDeleteComment(post.id, comment.id)}>Xóa</button>
                   )}
                 </div>

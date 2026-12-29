@@ -17,6 +17,7 @@ export function normalizePosts(posts) {
       topic: POST_TOPICS.includes(post.topic) ? post.topic : 'Chia sẻ',
       likes: Number.isFinite(post.likes) ? Math.max(0, post.likes) : 0,
       liked: Boolean(post.liked),
+      likedBy: Array.isArray(post.likedBy) ? [...new Set(post.likedBy.filter(id => typeof id === 'string'))] : [],
       saved: Boolean(post.saved),
       image: typeof post.image === 'string'
         && /^data:image\/(?:jpeg|png|webp);base64,/.test(post.image)
@@ -88,4 +89,65 @@ export function stringifyBackup(posts, profileName) {
 
 export function parseBackupText(text) {
   return parseBackupPayload(JSON.parse(text))
+}
+
+export function toggleProfileLike(post, profileId) {
+  const likedBy = new Set(post.likedBy || [])
+  const isRemovingLike = likedBy.has(profileId)
+  if (isRemovingLike) likedBy.delete(profileId)
+  else likedBy.add(profileId)
+  return {
+    ...post,
+    likedBy: [...likedBy],
+    liked: !isRemovingLike,
+    likes: Math.max(0, post.likes + (isRemovingLike ? -1 : 1)),
+  }
+}
+
+export function migratePostsToProfiles(posts, profiles, legacyProfileId, legacyProfileName) {
+  const normalizedPosts = normalizePosts(posts)
+  const profileByName = new Map(profiles.map(profile => [profile.name, profile.id]))
+  const profileIds = new Set(profiles.map(profile => profile.id))
+
+  return normalizedPosts.map(post => {
+    const authorProfileId = profileByName.get(post.author)
+    const profileId = profileIds.has(post.profileId)
+      ? post.profileId
+      : authorProfileId || ((post.profileOwned || post.author === legacyProfileName) ? legacyProfileId : null)
+    const profileOwned = Boolean(profileId && (post.profileOwned || authorProfileId))
+    const shouldRenameLegacyAuthor = post.author === legacyProfileName && profileId === legacyProfileId
+    const likedBy = post.likedBy.length || !post.liked
+      ? post.likedBy
+      : [legacyProfileId]
+
+    return {
+      ...post,
+      author: shouldRenameLegacyAuthor ? profiles.find(profile => profile.id === legacyProfileId)?.name || post.author : post.author,
+      profileId,
+      profileOwned,
+      likedBy,
+      comments: (post.comments || []).map(comment => {
+        const commentProfileId = profileIds.has(comment.profileId)
+          ? comment.profileId
+          : profileByName.get(comment.author) || (comment.profileOwned || comment.author === legacyProfileName ? legacyProfileId : null)
+        const shouldRenameComment = comment.author === legacyProfileName && commentProfileId === legacyProfileId
+        return {
+          ...comment,
+          author: shouldRenameComment ? profiles.find(profile => profile.id === legacyProfileId)?.name || comment.author : comment.author,
+          profileId: commentProfileId,
+          replies: (comment.replies || []).map(reply => {
+            const replyProfileId = profileIds.has(reply.profileId)
+              ? reply.profileId
+              : profileByName.get(reply.author) || (reply.profileOwned || reply.author === legacyProfileName ? legacyProfileId : null)
+            const shouldRenameReply = reply.author === legacyProfileName && replyProfileId === legacyProfileId
+            return {
+              ...reply,
+              author: shouldRenameReply ? profiles.find(profile => profile.id === legacyProfileId)?.name || reply.author : reply.author,
+              profileId: replyProfileId,
+            }
+          }),
+        }
+      }),
+    }
+  })
 }

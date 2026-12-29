@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-function Header({ theme, onToggleTheme, profileName, onProfileNameChange }) {
+function Header({ theme, onToggleTheme, profiles, activeProfileId, onSwitchProfile, profileName, onProfileNameChange }) {
   const [editing, setEditing] = useState(false)
 
   return (
@@ -11,6 +11,12 @@ function Header({ theme, onToggleTheme, profileName, onProfileNameChange }) {
       </a>
 
       <div className="header-actions">
+        <label className="profile-switcher-wrap">
+          <span className="profile-avatar" aria-hidden="true">{(profileName.trim().charAt(0) || 'S').toUpperCase()}</span>
+          <select className="profile-switcher" value={activeProfileId} onChange={event => onSwitchProfile(event.target.value)} aria-label="Chuyển hồ sơ">
+            {profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+          </select>
+        </label>
         {editing ? (
           <input
             className="profile-name-input"
@@ -22,10 +28,7 @@ function Header({ theme, onToggleTheme, profileName, onProfileNameChange }) {
             autoFocus
           />
         ) : (
-          <button className="profile-button" type="button" onClick={() => setEditing(true)}>
-            <span className="profile-avatar" aria-hidden="true">{(profileName.trim().charAt(0) || 'S').toUpperCase()}</span>
-            <span>{profileName || 'Sinh viên'}</span>
-          </button>
+          <button className="profile-name-edit" type="button" onClick={() => setEditing(true)} aria-label="Đổi tên hồ sơ hiện tại">✎</button>
         )}
         <button
           className="theme-button"

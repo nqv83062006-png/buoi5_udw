@@ -65,6 +65,7 @@ function PostComposer({ onCreatePost, profileName }) {
   const [author, setAuthor] = useState(profileName || '')
   const [content, setContent] = useState('')
   const [topic, setTopic] = useState('Chia sẻ')
+  const [location, setLocation] = useState('')
   const [image, setImage] = useState('')
   const [imageError, setImageError] = useState('')
   const [processingImage, setProcessingImage] = useState(false)
@@ -112,9 +113,10 @@ function PostComposer({ onCreatePost, profileName }) {
       return
     }
 
-    onCreatePost({ author: trimmedAuthor, content: trimmedContent, topic, image })
+    onCreatePost({ author: trimmedAuthor, content: trimmedContent, topic, image, location: location.trim() })
     setAuthor(profileName || '')
     setContent('')
+    setLocation('')
     setImage('')
     setError('')
   }
@@ -152,6 +154,15 @@ function PostComposer({ onCreatePost, profileName }) {
           <option value="Công nghệ">Công nghệ</option>
           <option value="Chia sẻ">Chia sẻ</option>
         </select>
+
+        <label htmlFor="post-location">Vị trí <span className="optional-label">(không bắt buộc)</span></label>
+        <input
+          id="post-location"
+          name="location"
+          value={location}
+          onChange={event => setLocation(event.target.value)}
+          placeholder="Ví dụ: Thư viện trường"
+        />
 
         <label htmlFor="post-image">Ảnh đính kèm</label>
         <div className="image-upload-field">
